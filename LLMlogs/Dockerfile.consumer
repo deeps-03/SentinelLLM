@@ -16,8 +16,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN wget -O qwen2-1.5b-log-classifier-Q5_K_M.gguf https://huggingface.co/Deeps03/qwen2-1.5b-log-classifier/resolve/main/qwen2-1.5b-log-classifier-Q5_K_M.gguf
 
 COPY log_consumer_model.py .
-COPY xgboost_model.pkl .
-COPY vectorizer.pkl .
-COPY label_encoder.pkl .
 
 CMD ["python", "log_consumer_model.py"]
