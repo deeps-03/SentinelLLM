@@ -155,8 +155,37 @@ Log Entry: "{log_message}"
         return "normal" # Default classification on error
 
 
-# --- Function to get suggestions from Qwen ---
-def get_warning_suggestions(log_message):
+# --- Function to get suggestions for incidents from Qwen ---
+def get_incident_suggestions(log_message):
+    if not llm_model:
+        print("Error: Qwen model not available.")
+        return None
+
+    if not log_message:
+        return None
+
+    try:
+        prompt = f"""<|im_start|>system
+You are an expert technical assistant trained in incident response. Your task is to analyze critical incident logs, identify the root cause, and provide immediate, actionable steps to mitigate the impact and restore service.
+<|im_end|>
+<|im_start|>user
+Analyze the following incident log and provide immediate technical steps to resolve it.
+Log Entry: \"{log_message}\" 
+<|im_end|>
+<|im_start|>assistant
+"""
+        
+        generated_text = llm_model.invoke(prompt).strip()
+        return generated_text
+
+    except Exception as e:
+        print(f"Error getting suggestions from Qwen: {e}")
+        traceback.print_exc()
+        return None
+
+
+# --- Function to get suggestions for preventive actions from Qwen ---
+def get_preventive_action_suggestions(log_message):
     if not llm_model:
         print("Error: Qwen model not available.")
         return None
@@ -169,7 +198,7 @@ def get_warning_suggestions(log_message):
 You are an expert technical assistant trained in log analysis. Your task is to carefully examine log messages, identify errors, anomalies, or performance concerns, and provide precise, actionable recommendations to resolve issues and improve system reliability.
 <|im_end|>
 <|im_start|>user
-Analyze the following warning log and provide technical suggestions on how to fix it.
+Analyze the following preventive action log and provide technical suggestions on how to fix it.
 Log Entry: \"{log_message}\" 
 <|im_end|>
 <|im_start|>assistant
@@ -203,8 +232,13 @@ if __name__ == "__main__":
                 'source_topic': message.topic
             }
 
-            if prediction == 'preventive_action':
-                suggestions = get_warning_suggestions(log_message)
+            if prediction == 'incident':
+                suggestions = get_incident_suggestions(log_message)
+                if suggestions:
+                    classified_log['suggestions'] = suggestions
+                    print(f"Suggestion for INCIDENT '{log_message[:50]}...': {suggestions}")
+            elif prediction == 'preventive_action':
+                suggestions = get_preventive_action_suggestions(log_message)
                 if suggestions:
                     classified_log['suggestions'] = suggestions
                     print(f"Suggestion for '{log_message[:50]}...': {suggestions}")
