@@ -1,0 +1,29 @@
+FROM python:3.10-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements_clickhouse.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements_clickhouse.txt && \
+    pip install --no-cache-dir scikit-learn==1.3.0 joblib
+
+# Copy application code
+COPY lightweight_classifier.py .
+
+# Create models directory
+RUN mkdir -p models
+
+# Environment variables
+ENV PYTHONUNBUFFERED=1
+ENV CLICKHOUSE_HOST=clickhouse
+ENV CLICKHOUSE_PORT=9000
+
+# Run the classifier
+CMD ["python", "lightweight_classifier.py"]

@@ -1,5 +1,21 @@
 # 🚀 SentinelLLM - Quick Start Guide
 
+## ✅ **PIPELINE IS RUNNING!** 🎉
+
+**Status**: All core services are UP and operational!
+- ✅ Kafka & Zookeeper 
+- ✅ ClickHouse (database initialized)
+- ✅ VictoriaMetrics
+- ✅ Grafana
+- ✅ Anomaly Detector
+- ✅ Log Producer (generating logs)
+- ⏳ Enhanced Qwen (building - 5-10 min)
+- ⚠️ Hybrid Consumer (minor auth fix needed)
+
+---
+
+# 🚀 SentinelLLM - Quick Start Guide
+
 ## Fixed Docker Issues ✅
 
 The project has been updated to use the modern `docker compose` command instead of the legacy `docker-compose`. All scripts and documentation have been updated.

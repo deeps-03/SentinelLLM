@@ -1,0 +1,28 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements_clickhouse.txt .
+
+# Install Python dependencies including ML libraries
+RUN pip install --no-cache-dir -r requirements_clickhouse.txt \
+    && pip install --no-cache-dir \
+    xgboost \
+    scikit-learn \
+    scipy
+
+# Copy application code
+COPY xgboost_trainer_clickhouse.py .
+
+# Create models directory
+RUN mkdir -p /app/models
+
+# Run the trainer
+CMD ["python", "-u", "xgboost_trainer_clickhouse.py"]

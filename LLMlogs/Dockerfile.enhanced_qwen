@@ -1,0 +1,29 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies for LlamaCpp
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    cmake \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements_clickhouse.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements_clickhouse.txt \
+    && pip install --no-cache-dir \
+    kafka-python \
+    langchain-community \
+    llama-cpp-python \
+    python-dotenv
+
+# Copy application code
+COPY enhanced_qwen_consumer.py .
+COPY qwen_context_injector.py .
+
+# Run the enhanced Qwen consumer
+CMD ["python", "-u", "enhanced_qwen_consumer.py"]

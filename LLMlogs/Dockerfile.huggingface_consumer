@@ -1,0 +1,52 @@
+FROM python:3.9-slim
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    g++ \
+    gcc \
+    cmake \
+    wget \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy requirements and install dependencies (including huggingface-hub)
+COPY requirements_huggingface.txt requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Create models directory
+RUN mkdir -p /app/models/qwen
+
+# Download Qwen model from Hugging Face
+RUN python -c "
+import os
+from huggingface_hub import hf_hub_download
+
+# Create the directory
+os.makedirs('/app/models/qwen', exist_ok=True)
+
+print('🚀 Downloading Qwen 1.5B model from Hugging Face...')
+print('⏳ This may take a few minutes (930MB download)')
+
+# Download the GGUF model
+model_path = hf_hub_download(
+    repo_id='Deeps03/qwen2-1.5b-log-classifier',
+    filename='qwen2-1.5b-log-classifier-Q4_K_M.gguf',
+    local_dir='/app/models/qwen'
+)
+
+print(f'✅ Model downloaded successfully to: {model_path}')
+print('🎯 SentinelLLM AI consumer ready with Qwen intelligence!')
+"
+
+# Copy application files
+COPY core/simple_consumer.py ./simple_consumer.py
+COPY log_consumer_model.py ./log_consumer_model.py
+COPY models/xgboost_model.pkl ./xgboost_model.pkl
+COPY models/vectorizer.pkl ./vectorizer.pkl
+COPY models/label_encoder.pkl ./label_encoder.pkl
+
+# Use the enhanced consumer with Qwen AI
+CMD ["python", "log_consumer_model.py"]

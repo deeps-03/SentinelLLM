@@ -235,7 +235,7 @@ class IsolationForestDetector:
             metrics.get('network_io', 0),
             metrics.get('error_rate', 0),
             metrics.get('response_time', 0),
-            metrics.get('request_count', 0), 0)
+            metrics.get('request_count', 0)
         ])
         
         # Derived features

@@ -1,0 +1,22 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements_clickhouse.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements_clickhouse.txt \
+    && pip install --no-cache-dir requests confluent-kafka
+
+# Copy application code
+COPY hybrid_log_consumer.py .
+
+# Run the hybrid consumer
+CMD ["python", "-u", "hybrid_log_consumer.py"]

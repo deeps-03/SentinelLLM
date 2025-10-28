@@ -1,0 +1,4 @@
+# ClickHouse Writer Requirements
+clickhouse-driver==0.2.6
+kafka-python==2.0.2
+python-dotenv==1.0.0

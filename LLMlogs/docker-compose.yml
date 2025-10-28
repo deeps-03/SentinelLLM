@@ -44,6 +44,85 @@ services:
       - victoria-metrics
     networks:
       - log-streaming
+
+  # === CLICKHOUSE SERVICES ===
+  
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: sentinel-clickhouse
+    ports:
+      - "8123:8123"  # HTTP interface
+      - "9000:9000"  # Native protocol
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    environment:
+      CLICKHOUSE_DB: sentinellm
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-sentinel_admin_2025}
+    networks:
+      - log-streaming
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    profiles:
+      - clickhouse
+      - hybrid
+      - full
+
+  clickhouse-writer:
+    build:
+      context: .
+      dockerfile: Dockerfile.clickhouse_writer
+    container_name: sentinel-clickhouse-writer
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    environment:
+      - PYTHONUNBUFFERED=1
+      - KAFKA_BROKER=${KAFKA_BROKER:-kafka:9093}
+      - RAW_LOGS_TOPIC=${RAW_LOGS_TOPIC:-logs}
+      - CLASSIFIED_LOGS_TOPIC=${CLASSIFIED_LOGS_TOPIC:-classified-logs}
+      - ANOMALIES_TOPIC=${ANOMALIES_TOPIC:-anomalies}
+      - CLICKHOUSE_HOST=clickhouse
+      - CLICKHOUSE_PORT=9000
+      - CLICKHOUSE_USER=${CLICKHOUSE_USER:-default}
+      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-}
+      - CLICKHOUSE_DATABASE=${CLICKHOUSE_DATABASE:-default}
+      - CLICKHOUSE_BATCH_SIZE=${CLICKHOUSE_BATCH_SIZE:-1000}
+      - CLICKHOUSE_FLUSH_INTERVAL=${CLICKHOUSE_FLUSH_INTERVAL:-10}
+    networks:
+      - log-streaming
+    restart: on-failure
+    profiles:
+      - clickhouse
+      - full
+
+  lightweight-classifier:
+    build:
+      context: .
+      dockerfile: Dockerfile.lightweight_classifier
+    container_name: sentinel-lightweight-classifier
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - CLICKHOUSE_HOST=clickhouse
+      - CLICKHOUSE_PORT=9000
+      - BATCH_SIZE=${CLASSIFIER_BATCH_SIZE:-5000}
+      - POLL_INTERVAL=${CLASSIFIER_POLL_INTERVAL:-10}
+    volumes:
+      - ./models:/app/models  # Persist trained models
+    networks:
+      - log-streaming
+    restart: on-failure
+    profiles:
+      - clickhouse
+      - full
       
   log-producer:
     build:
@@ -301,6 +380,91 @@ services:
       - multi-model
       - full
 
+  # === HYBRID ARCHITECTURE SERVICES ===
+  
+  hybrid-log-consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.hybrid_consumer
+    container_name: sentinel-hybrid-consumer
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+    environment:
+      - PYTHONUNBUFFERED=1
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BROKER:-kafka:9093}
+      - CLICKHOUSE_HOST=clickhouse
+      - CLICKHOUSE_PORT=9000
+      - CLICKHOUSE_DB=sentinellm
+      - VICTORIA_METRICS_URL=http://victoria-metrics:8428
+    networks:
+      - log-streaming
+    restart: on-failure
+    profiles:
+      - hybrid
+      - full
+
+  enhanced-qwen-consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.enhanced_qwen
+    container_name: sentinel-enhanced-qwen
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    environment:
+      - PYTHONUNBUFFERED=1
+      - KAFKA_BROKER=${KAFKA_BROKER:-kafka:9093}
+      - RAW_LOGS_TOPIC=raw-logs
+      - CLASSIFIED_LOGS_TOPIC=classified-logs
+      - USE_RAG=true
+      - CLICKHOUSE_HOST=clickhouse
+      - CLICKHOUSE_PORT=9000
+      - CLICKHOUSE_DB=sentinellm
+      - MAX_CONTEXT_EXAMPLES=5
+      - CONTEXT_MIN_CONFIDENCE=0.8
+      - CONTEXT_LOOKBACK_DAYS=7
+    volumes:
+      - ./qwen2-1.5b-log-classifier-Q5_K_M.gguf:/app/qwen2-1.5b-log-classifier-Q5_K_M.gguf:ro
+    networks:
+      - log-streaming
+    restart: on-failure
+    profiles:
+      - hybrid
+      - qwen-rag
+      - full
+
+  xgboost-trainer:
+    build:
+      context: .
+      dockerfile: Dockerfile.xgboost_trainer
+    container_name: sentinel-xgboost-trainer
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - CLICKHOUSE_HOST=clickhouse
+      - CLICKHOUSE_PORT=9000
+      - CLICKHOUSE_DB=sentinellm
+      - TRAINING_MIN_CONFIDENCE=0.75
+      - TRAINING_DAYS=30
+      - MIN_SAMPLES_PER_CLASS=100
+    volumes:
+      - ./models:/app/models
+    networks:
+      - log-streaming
+    # Run manually or on schedule
+    profiles:
+      - training
+    command: ["python", "xgboost_trainer_clickhouse.py"]
+
 networks:
   log-streaming:
     driver: bridge
@@ -314,3 +478,4 @@ volumes:
   aws-loki-checkpoints:
   prometheus-data:
   model-cache:
+  clickhouse-data:
