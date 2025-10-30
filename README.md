@@ -6,7 +6,7 @@ This project provides a complete, production-ready **real-time log analysis and 
 ## Key Features ✨
 
 ### Core Features
-*   **AI-Powered Log Classification:** Uses our own fine-tunned model from hugging face `Deeps03/qwen2-1.5b-log-classifier` to intelligently classify logs into `incident` 🚨, `preventive_action` 🛠️, or `normal`.
+*   **AI-Powered Log Classification and Remediation:** Uses our own fine-tunned model from hugging face `Deeps03/qwen2-1.5b-log-classifier` to intelligently classify logs into `incident` 🚨, `preventive_action` 🛠️, or `normal`. For `incident` and `preventive_action` logs, the LLM also provides actionable suggestions on how to fix the issue.
 *   **Real-time Streaming:** Kafka-based log streaming architecture for high-throughput processing.
 *   **Anomaly Detection:** Automatic detection of unusual log patterns with configurable thresholds.
 *   **Metrics Collection:** Classified log counts and anomalies pushed to VictoriaMetrics for time-series storage.

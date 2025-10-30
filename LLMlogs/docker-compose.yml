@@ -274,6 +274,55 @@ services:
       - aws-loki
       - azure-loki
 
+  clickhouse-server:
+    image: clickhouse/clickhouse-server:latest
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - ./users.xml:/etc/clickhouse-server/users.xml:ro
+      - clickhouse-data:/var/lib/clickhouse
+    environment:
+      - CLICKHOUSE_DB=default
+      - CLICKHOUSE_USER=default
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+    networks:
+      - log-streaming
+    profiles:
+      - clickhouse
+
+  clickhouse-client:
+    image: clickhouse/clickhouse-client
+    networks:
+      - log-streaming
+    depends_on:
+      - clickhouse-server
+    profiles:
+      - clickhouse
+
+  clickhouse-writer:
+    build:
+      context: .
+      dockerfile: Dockerfile.clickhouse_writer
+    depends_on:
+      - kafka
+      - clickhouse-server
+    networks:
+      - log-streaming
+    volumes:
+      - clickhouse-checkpoints:/app/checkpoints
+    environment:
+      - PYTHONUNBUFFERED=1
+      - KAFKA_BROKER=${KAFKA_BROKER:-kafka:9093}
+      - CLASSIFIED_LOGS_TOPIC=${CLASSIFIED_LOGS_TOPIC:-classified-logs}
+      - CLICKHOUSE_HOST=${CLICKHOUSE_HOST:-clickhouse-server}
+      - CLICKHOUSE_PORT=${CLICKHOUSE_PORT:-8123}
+      - CLICKHOUSE_USER=${CLICKHOUSE_USER:-default}
+      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-}
+      - CLICKHOUSE_DATABASE=${CLICKHOUSE_DATABASE:-default}
+    profiles:
+      - clickhouse
+
 networks:
   log-streaming:
     driver: bridge
@@ -286,3 +335,5 @@ volumes:
   loki-data:
   aws-loki-checkpoints:
   prometheus-data:
+  clickhouse-data:
+  clickhouse-checkpoints:

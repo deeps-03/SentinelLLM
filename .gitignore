@@ -25,6 +25,7 @@ Thumbs.db
 *.sublime-project
 *.sublime-workspace
 *.komodoproject
+GEMINI.md
 
 # Virtual environments (redundant but good to be explicit)
 venv/
